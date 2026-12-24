@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orb Slash VR</title>
+<style>
+  html,body{margin:0;height:100%;background:#05060d;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e8ecff}
+  #intro{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;pointer-events:none}
+  #intro h1{margin:0 0 8px;font-size:44px;letter-spacing:.08em;color:#7df9ff;text-shadow:0 0 18px #19c3ff}
+  #intro p{margin:4px 0;max-width:520px;line-height:1.45;color:#b9c2e8}
+  #intro .k{color:#ffd166}
+  #err{position:absolute;bottom:90px;left:0;right:0;text-align:center;color:#ff8080}
+</style>
+</head>
+<body>
+<div id="intro">
+  <h1>ORB SLASH</h1>
+  <p>Orbs fly at you. Slash the <span class="k">blue</span> ones with your sabers. Dodge the <span class="k">red spiky</span> bombs.</p>
+  <p>Miss 5 orbs or hit 3 bombs and it's over. Pull a trigger to restart.</p>
+  <p>On a Quest: press <span class="k">ENTER VR</span> below. On a PC: click orbs to try it.</p>
+</div>
+<div id="err"></div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+
+// ---------- core ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
+document.body.appendChild(VRButton.createButton(renderer));
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05060d);
+scene.fog = new THREE.Fog(0x05060d, 8, 22);
+
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 60);
+camera.position.set(0, 1.6, 0.6);
+
+scene.add(new THREE.HemisphereLight(0x8899ff, 0x110022, 1.1));
+const key = new THREE.DirectionalLight(0xffffff, 1.2);
+key.position.set(2, 5, 3);
+scene.add(key);
+
+// floor + lanes
+const grid = new THREE.GridHelper(40, 40, 0x19c3ff, 0x1a2350);
+grid.position.z = -10;
+scene.add(grid);
+const laneMat = new THREE.MeshBasicMaterial({ color: 0x19c3ff, transparent: true, opacity: 0.25 });
+for (const x of [-1.1, 1.1]) {
+  const lane = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.02, 24), laneMat);
+  lane.position.set(x, 0.01, -11);
+  scene.add(lane);
+}
+// distant rings for depth
+for (let i = 0; i < 6; i++) {
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(3, 0.03, 8, 64),
+    new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff3cac : 0x19c3ff }));
+  ring.position.set(0, 1.6, -6 - i * 3);
+  scene.add(ring);
+}
+
+// ---------- HUD (canvas texture panel) ----------
+const hudCanvas = document.createElement('canvas');
+hudCanvas.width = 1024; hudCanvas.height = 256;
+const hctx = hudCanvas.getContext('2d');
+const hudTex = new THREE.CanvasTexture(hudCanvas);
+const hud = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6),
+  new THREE.MeshBasicMaterial({ map: hudTex, transparent: true }));
+hud.position.set(0, 2.55, -3);
+scene.add(hud);
+
+function drawHud(big) {
+  hctx.clearRect(0, 0, 1024, 256);
+  hctx.fillStyle = 'rgba(8,12,30,0.75)';
+  hctx.fillRect(0, 0, 1024, 256);
+  hctx.textAlign = 'center';
+  if (big) {
+    hctx.fillStyle = '#ff6b9a'; hctx.font = 'bold 84px sans-serif';
+    hctx.fillText(big, 512, 110);
+    hctx.fillStyle = '#e8ecff'; hctx.font = '44px sans-serif';
+    hctx.fillText(`Score ${state.score}  ·  Best ${state.best}  ·  Pull trigger`, 512, 190);
+  } else {
+    hctx.fillStyle = '#7df9ff'; hctx.font = 'bold 96px sans-serif';
+    hctx.fillText(String(state.score), 512, 120);
+    hctx.font = '44px sans-serif'; hctx.fillStyle = '#e8ecff';
+    const misses = '●'.repeat(state.missLeft) + '○'.repeat(5 - state.missLeft);
+    const bombs = '✖'.repeat(3 - state.bombLeft);
+    hctx.fillText(`Misses left ${misses}   Bombs hit ${bombs || '—'}   x${state.combo}`, 512, 200);
+  }
+  hudTex.needsUpdate = true;
+}
+
+// ---------- sabers ----------
+const SABER_LEN = 0.9;
+const sabers = [];
+const saberColors = [0xff3cac, 0x19c3ff];
+for (let i = 0; i < 2; i++) {
+  const ctrl = renderer.xr.getController(i);
+  const g = new THREE.Group();
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.16, 12),
+    new THREE.MeshStandardMaterial({ color: 0x333844, metalness: 0.8, roughness: 0.3 }));
+  handle.rotation.x = Math.PI / 2;
+  g.add(handle);
+  const blade = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, SABER_LEN, 12),
+    new THREE.MeshBasicMaterial({ color: saberColors[i] }));
+  blade.rotation.x = Math.PI / 2;
+  blade.position.z = -0.08 - SABER_LEN / 2;
+  g.add(blade);
+  const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, SABER_LEN, 12),
+    new THREE.MeshBasicMaterial({ color: saberColors[i], transparent: true, opacity: 0.25 }));
+  glow.rotation.x = Math.PI / 2;
+  glow.position.z = blade.position.z;
+  g.add(glow);
+  ctrl.add(g);
+  scene.add(ctrl);
+
+  const s = { ctrl, base: new THREE.Vector3(), tip: new THREE.Vector3(),
+              prevTip: new THREE.Vector3(), speed: 0, source: null };
+  ctrl.addEventListener('connected', e => { s.source = e.data; });
+  ctrl.addEventListener('disconnected', () => { s.source = null; });
+  ctrl.addEventListener('selectstart', () => { if (state.over) restart(); });
+  sabers.push(s);
+}
+const _bLocal = new THREE.Vector3(0, 0, -0.08);
+const _tLocal = new THREE.Vector3(0, 0, -0.08 - SABER_LEN);
+
+function pulse(s, strength, ms) {
+  const h = s.source && s.source.gamepad && s.source.gamepad.hapticActuators;
+  if (h && h[0] && h[0].pulse) h[0].pulse(strength, ms);
+}
+
+// ---------- orbs & bombs ----------
+const orbGeo = new THREE.IcosahedronGeometry(0.16, 2);
+const orbMat = new THREE.MeshStandardMaterial({ color: 0x19c3ff, emissive: 0x0a5a88, roughness: 0.2, metalness: 0.3 });
+const bombGeo = new THREE.OctahedronGeometry(0.17, 0);
+const bombMat = new THREE.MeshStandardMaterial({ color: 0xff2244, emissive: 0x660011, flatShading: true });
+const targets = [];
+
+function spawn() {
+  const isBomb = state.score > 4 && Math.random() < 0.18;
+  const m = new THREE.Mesh(isBomb ? bombGeo : orbGeo, isBomb ? bombMat : orbMat);
+  m.position.set((Math.random() - 0.5) * 1.6, 0.95 + Math.random() * 0.9, -16);
+  m.userData = { bomb: isBomb, spin: (Math.random() - 0.5) * 4 };
+  scene.add(m);
+  targets.push(m);
+}
+
+// ---------- particles ----------
+const bursts = [];
+const sparkGeo = new THREE.SphereGeometry(0.025, 6, 6);
+function burst(pos, color) {
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true });
+  for (let i = 0; i < 14; i++) {
+    const p = new THREE.Mesh(sparkGeo, mat);
+    p.position.copy(pos);
+    p.userData.v = new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4);
+    scene.add(p);
+    bursts.push({ p, life: 0.6, mat });
+  }
+}
+
+// ---------- state ----------
+const state = { score: 0, best: 0, missLeft: 5, bombLeft: 3, combo: 1, over: false,
+                spawnT: 0, speed: 4.5 };
+function restart() {
+  for (const t of targets) scene.remove(t);
+  targets.length = 0;
+  Object.assign(state, { score: 0, missLeft: 5, bombLeft: 3, combo: 1, over: false, spawnT: 0, speed: 4.5 });
+  drawHud();
+}
+function gameOver() {
+  state.over = true;
+  state.best = Math.max(state.best, state.score);
+  drawHud('GAME OVER');
+}
+drawHud();
+
+function hit(t, s) {
+  scene.remove(t);
+  targets.splice(targets.indexOf(t), 1);
+  if (t.userData.bomb) {
+    burst(t.position, 0xff2244);
+    state.bombLeft--; state.combo = 1;
+    if (s) pulse(s, 1.0, 200);
+    if (state.bombLeft <= 0) return gameOver();
+  } else {
+    burst(t.position, 0x7df9ff);
+    state.score += state.combo;
+    state.combo = Math.min(state.combo + 1, 8);
+    state.speed = Math.min(4.5 + state.score * 0.05, 11);
+    if (s) pulse(s, 0.6, 60);
+  }
+  drawHud();
+}
+
+// distance from point to segment
+const _ab = new THREE.Vector3(), _ap = new THREE.Vector3(), _c = new THREE.Vector3();
+function segDist(p, a, b) {
+  _ab.subVectors(b, a); _ap.subVectors(p, a);
+  const t = THREE.MathUtils.clamp(_ap.dot(_ab) / _ab.lengthSq(), 0, 1);
+  return _c.copy(a).addScaledVector(_ab, t).distanceTo(p);
+}
+
+// ---------- desktop fallback: click to slash ----------
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (renderer.xr.isPresenting) return;
+  if (state.over) return restart();
+  mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const h = ray.intersectObjects(targets)[0];
+  if (h) hit(h.object, null);
+});
+
+renderer.xr.addEventListener('sessionstart', () => {
+  document.getElementById('intro').style.display = 'none';
+  restart();
+});
+renderer.xr.addEventListener('sessionend', () => {
+  document.getElementById('intro').style.display = 'flex';
+});
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- loop ----------
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  for (const s of sabers) {
+    s.prevTip.copy(s.tip);
+    s.base.copy(_bLocal).applyMatrix4(s.ctrl.matrixWorld);
+    s.tip.copy(_tLocal).applyMatrix4(s.ctrl.matrixWorld);
+    s.speed = s.tip.distanceTo(s.prevTip) / Math.max(dt, 1e-3);
+  }
+
+  if (!state.over) {
+    state.spawnT -= dt;
+    if (state.spawnT <= 0) {
+      spawn();
+      state.spawnT = Math.max(0.35, 1.1 - state.score * 0.012);
+    }
+  }
+
+  for (let i = targets.length - 1; i >= 0; i--) {
+    const t = targets[i];
+    if (!state.over) t.position.z += state.speed * dt;
+    t.rotation.y += t.userData.spin * dt;
+    t.rotation.x += dt;
+
+    if (renderer.xr.isPresenting && !state.over) {
+      for (const s of sabers) {
+        if (!s.source) continue;
+        if (segDist(t.position, s.base, s.tip) < 0.2 && s.speed > 0.6) { hit(t, s); break; }
+      }
+      if (!targets.includes(t)) continue;
+    }
+
+    if (t.position.z > 1.0) {
+      scene.remove(t); targets.splice(i, 1);
+      if (!t.userData.bomb && !state.over) {
+        state.missLeft--; state.combo = 1;
+        if (state.missLeft <= 0) gameOver(); else drawHud();
+      }
+    }
+  }
+
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    const b = bursts[i];
+    b.life -= dt;
+    b.p.userData.v.y -= 6 * dt;
+    b.p.position.addScaledVector(b.p.userData.v, dt);
+    b.mat.opacity = Math.max(b.life / 0.6, 0);
+    if (b.life <= 0) { scene.remove(b.p); bursts.splice(i, 1); }
+  }
+
+  renderer.render(scene, camera);
+});
+
+if (!('xr' in navigator)) {
+  document.getElementById('err').textContent = 'This browser has no WebXR. It still plays flat; open it in the Quest Browser for VR.';
+}
+</script>
+</body>
+</html>
