@@ -364,6 +364,8 @@ renderer.xr.addEventListener('sessionstart', () => { document.getElementById('in
 renderer.xr.addEventListener('sessionend', () => { document.getElementById('intro').style.display = 'block'; });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
+window.__orb = { state, targets, hit, startGame, GENRES }; // test hook
+
 // ================= loop =================
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
