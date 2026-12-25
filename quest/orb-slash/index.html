@@ -10,6 +10,17 @@
   #intro h1{margin:0 0 6px;font-size:40px;letter-spacing:.08em;color:#7df9ff;text-shadow:0 0 18px #19c3ff}
   #intro p{margin:3px auto;max-width:560px;line-height:1.4;color:#b9c2e8;font-size:15px}
   #intro .k{color:#ffd166}
+  #mine{position:absolute;left:0;right:0;bottom:70px;margin:0 auto;width:min(480px,calc(100% - 32px));text-align:left}
+  body.play #intro,body.play #mine,body.over #intro{display:none}
+  #mine button{font:600 16px system-ui,sans-serif;color:#05060d;background:#7dffb0;border:0;border-radius:10px;padding:13px 20px;min-height:48px;cursor:pointer}
+  #mine button:disabled{opacity:.55;cursor:default}
+  #mine button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  #addRow{text-align:center}
+  #note{min-height:20px;font-size:14px;color:#b9c2e8;margin:8px 0 0;text-align:center}
+  #songs{list-style:none;margin:6px 0 0;padding:0;max-height:104px;overflow:auto}
+  #songs li{display:flex;align-items:center;gap:10px;font-size:14px;background:#0a0e22e0;border-radius:8px;padding:2px 4px 2px 12px;margin-top:4px}
+  #songs span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #songs button{background:none;color:#ff9db8;padding:8px 10px;min-height:40px;font-size:14px}
 </style>
 </head>
 <body>
@@ -18,6 +29,13 @@
   <p>Slash a <span class="k">music card</span> to pick a song. Orbs land on the beat.</p>
   <p>Slash the <span class="k">blue</span> orbs, dodge the <span class="k">red spiky</span> bombs. 5 misses or 3 bombs ends it.</p>
   <p>On a Quest: press <span class="k">ENTER VR</span>. On a PC: click a card, then click orbs.</p>
+</div>
+
+<div id="mine">
+  <div id="addRow"><button id="add" type="button">Add my songs</button></div>
+  <input id="files" type="file" multiple hidden accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac">
+  <p id="note" role="status">Pick music files saved on this device. They stay on this device.</p>
+  <ul id="songs"></ul>
 </div>
 
 <script type="importmap">
@@ -132,6 +150,36 @@ function makeWorld(id, fog, bg) { const g = new THREE.Group(); g.visible = false
   }
   g.userData.lasers = lasers;
 }
+{ // BREAKCORE: drifting wire shards in pink and ice blue
+  const g = makeWorld('breakcore', 0x120a24, 0x0b0618), spin = [];
+  const mats = [0xff7ad9, 0x8fd8ff].map(c => new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.6, fog: false }));
+  const geos = [new THREE.OctahedronGeometry(1, 0), new THREE.TetrahedronGeometry(1, 0), new THREE.IcosahedronGeometry(1, 0)].map(q => new THREE.EdgesGeometry(q));
+  for (let i = 0; i < 30; i++) {
+    const m = new THREE.LineSegments(geos[i % 3], mats[i % 2]), side = i % 2 ? 1 : -1;
+    m.position.set(side * (4 + Math.random() * 20), 1 + Math.random() * 16, -16 - Math.random() * 30); m.scale.setScalar(0.6 + Math.random() * 2.4);
+    m.rotation.set(Math.random() * 6, Math.random() * 6, 0); g.add(m); spin.push(m);
+  }
+  g.userData.spin = spin; g.userData.pulseMats = mats;
+}
+{ // PHONK: blood moon over a night highway, street lights rushing past
+  const g = makeWorld('phonk', 0x16060a, 0x0c0306);
+  const moon = new THREE.Mesh(new THREE.CircleGeometry(7, 56), new THREE.MeshBasicMaterial({ color: 0xff3b2f, fog: false })); moon.position.set(0, 9, -54); g.add(moon);
+  const halo = glowSprite(0xff3b2f, 34); halo.material.fog = false; halo.position.set(0, 9, -55); g.add(halo); g.userData.sun = moon; g.userData.halo = halo;
+  const pole = new THREE.MeshBasicMaterial({ color: 0x2a1418 }), lamp = new THREE.MeshBasicMaterial({ color: 0xffb27a, transparent: true, opacity: 0.9 }), poles = [];
+  for (let i = 0; i < 16; i++) {
+    const side = i % 2 ? 1 : -1, p = new THREE.Group(), a = new THREE.Mesh(new THREE.BoxGeometry(0.1, 5, 0.1), pole), b = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.09, 0.2), lamp);
+    a.position.y = 2.5; b.position.set(-side * 0.5, 5, 0); p.add(a, b); p.position.set(side * 4.6, 0, -4 - (i >> 1) * 6); g.add(p); poles.push(p);
+  }
+  g.userData.poles = poles; g.userData.pulseMats = [lamp];
+}
+{ // POP: pastel sky, floating bubbles
+  const g = makeWorld('pop', 0x2b2a6b, 0x1d1c52), spin = [], cols = [0xff9ecb, 0x9ee7ff, 0xffe08a, 0xb9a5ff];
+  const mats = cols.map(c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.35, roughness: 0.25, transparent: true, opacity: 0.8, fog: false })), geo = new THREE.SphereGeometry(1, 20, 14);
+  for (let i = 0; i < 28; i++) {
+    const m = new THREE.Mesh(geo, mats[i % 4]), side = i % 2 ? 1 : -1; m.position.set(side * (4.5 + Math.random() * 18), 0.5 + Math.random() * 15, -14 - Math.random() * 30); m.scale.setScalar(0.35 + Math.random() * 1.5); m.userData.y = m.position.y; g.add(m); spin.push(m);
+  }
+  g.userData.floaters = spin; g.userData.pulseMats = mats;
+}
 let currentWorld = 'synth';
 function applyWorld(id) { currentWorld = id; for (const k in worlds) worlds[k].visible = k === id; }
 applyWorld('synth');
@@ -169,6 +217,22 @@ const GENRES = [
     kick: [0,4,8,12], snare: [4,12], hat: [], open: [2,6,10,14],
     bass: 'off', lead: [0,2,3,6,8,10,11,14], orbs: [0,4,8,12], extra: [2,6,10,14] },
 ];
+// ================= recorded songs: our own tracks plus files the player adds =================
+const TRACKS = [
+  { id: 'breakcore', name: 'BREAKCORE', color: '#ff7ad9', bpm: 172, src: 'music/breakcore' },
+  { id: 'phonk', name: 'PHONK', color: '#ff4b3a', bpm: 132, src: 'music/phonk' },
+  { id: 'pop', name: 'POP', color: '#9ee7ff', bpm: 124, src: 'music/pop' },
+];
+const MY_COLORS = ['#7dffb0', '#ffd166', '#9ee7ff', '#ff7ad9'], MY_WORLDS = ['edm', 'pop', 'breakcore', 'phonk', 'synth', 'hiphop'];
+let mySongs = [], player = null, playGain = null, loadToken = 0;
+function stopSong(fade = 0.25) {
+  if (!player) return; const p = player, g = playGain, t = actx.currentTime; player = null;
+  g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); try { p.stop(t + fade + 0.02); } catch (e) { }
+}
+async function fetchTrack(G) { // keep the small compressed file; the decoded audio is dropped after each play
+  if (!G.data) { const [a, m] = await Promise.all([fetch(G.src + '.mp3'), fetch(G.src + '.json')]); if (!a.ok || !m.ok) throw Error('fetch'); const map = await m.json(); G.data = await a.arrayBuffer(); G.map = map; }
+  return G.data;
+}
 let actx = null, master = null, noiseBuf = null;
 function initAudio() {
   if (actx) { actx.resume(); return; }
@@ -231,51 +295,92 @@ const state = { mode: 'menu', genre: null, score: 0, best: 0, missLeft: 5, bombL
 const beatQueue = [], dropQueue = [];
 let pulse = 0, drop = 0, wasFever = false;
 
+function fitText(g, text, max, size, weight = 'bold') { do { g.font = `${weight} ${size}px sans-serif`; } while (g.measureText(text).width > max && (size -= 4) > 22); while (g.measureText(text).width > max && text.length > 4) text = text.slice(0, -2).trimEnd() + '…'; return text; }
 function drawHud(big, sub) {
   hctx.clearRect(0, 0, 1024, 256);
   hctx.fillStyle = 'rgba(8,12,30,0.72)'; hctx.fillRect(0, 0, 1024, 256);
   hctx.textAlign = 'center';
   if (big) {
-    hctx.fillStyle = '#ff6b9a'; hctx.font = 'bold 84px sans-serif'; hctx.fillText(big, 512, 110);
-    hctx.fillStyle = '#e8ecff'; hctx.font = '42px sans-serif'; hctx.fillText(sub, 512, 190);
+    hctx.fillStyle = '#ff6b9a'; hctx.fillText(fitText(hctx, big, 960, 84), 512, 110);
+    hctx.fillStyle = '#e8ecff'; hctx.fillText(fitText(hctx, sub, 960, 42, 'normal'), 512, 190);
   } else {
     hctx.fillStyle = '#7df9ff'; hctx.font = 'bold 96px sans-serif'; hctx.fillText(String(state.score), 512, 116);
     hctx.font = '42px sans-serif'; hctx.fillStyle = '#e8ecff';
     const misses = '●'.repeat(state.missLeft) + '○'.repeat(5 - state.missLeft);
-    hctx.fillText(`${state.genre.name}   Misses ${misses}   Bombs ${'✖'.repeat(3 - state.bombLeft) || '—'}   x${state.combo}`, 512, 196);
+    let nm = state.genre.name; if (nm.length > 18) nm = nm.slice(0, 17).trimEnd() + '…';
+    hctx.fillText(fitText(hctx, `${nm}   Misses ${misses}   Bombs ${'✖'.repeat(3 - state.bombLeft) || '—'}   x${state.combo}`, 980, 42, 'normal'), 512, 196);
   }
   hudTex.needsUpdate = true;
 }
 drawHud('PICK A SONG', 'Slash a music card below');
 
-// ================= genre cards =================
-const cards = GENRES.map((G, i) => {
+// ================= song cards =================
+// two rows on an arc within saber reach; the board has a main page and a page for the player's own songs
+const cards = []; let page = 'main', myPage = 0, pickLock = 0;
+function makeCard(o, row, col, cols) {
   const c = textCanvas(512, 320), g = c.getContext('2d');
-  g.fillStyle = 'rgba(10,14,34,0.9)'; g.fillRect(0, 0, 512, 320);
-  g.strokeStyle = G.color; g.lineWidth = 14; g.strokeRect(7, 7, 498, 306);
-  g.fillStyle = G.color; g.font = 'bold 72px sans-serif'; g.textAlign = 'center'; g.fillText(G.name, 256, 160);
-  g.fillStyle = '#e8ecff'; g.font = '40px sans-serif'; g.fillText(`${G.bpm} BPM`, 256, 230);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.56), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
-  m.position.set((i - 1) * 1.05, 1.35, -2.2);
-  m.userData.genre = G;
-  const glow = glowSprite(new THREE.Color(G.color), 1.6); glow.position.z = -0.05; m.add(glow);
-  scene.add(m); return m;
-});
+  g.fillStyle = 'rgba(10,14,34,0.92)'; g.fillRect(0, 0, 512, 320);
+  g.strokeStyle = o.color; g.lineWidth = 14; g.strokeRect(7, 7, 498, 306);
+  g.fillStyle = o.color; g.textAlign = 'center';
+  const words = o.name.split(' '), lines = [o.name]; g.font = 'bold 56px sans-serif';
+  if (words.length > 1 && g.measureText(o.name).width > 450) { let k = 1; while (k < words.length - 1 && g.measureText(words.slice(0, k + 1).join(' ')).width < 450) k++; lines.splice(0, 1, words.slice(0, k).join(' '), words.slice(k).join(' ')); }
+  lines.forEach((l, i) => g.fillText(fitText(g, l, 450, lines.length > 1 ? 56 : 72), 256, lines.length > 1 ? 116 + i * 66 : 160));
+  g.fillStyle = '#e8ecff'; g.fillText(fitText(g, o.sub, 450, 40, 'normal'), 256, 250);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.4), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false }));
+  const a = (col - (cols - 1) / 2) * 0.41, R = 1.7; m.position.set(Math.sin(a) * R, row ? 1.08 : 1.56, -Math.cos(a) * R); m.rotation.y = -a;
+  m.userData = { act: o.act, color: o.color, y: m.position.y };
+  const glow = glowSprite(new THREE.Color(o.color), 1.1); glow.material.opacity = 0.5; glow.position.z = -0.05; m.add(glow);
+  scene.add(m); cards.push(m);
+}
+function buildCards() {
+  const show = state.mode !== 'play' && state.mode !== 'loading';
+  for (const c of cards) { scene.remove(c); c.material.map.dispose(); c.material.dispose(); c.geometry.dispose(); c.children[0].material.dispose(); } cards.length = 0;
+  if (page === 'main') {
+    TRACKS.forEach((G, i) => makeCard({ name: G.name, sub: `${G.bpm} BPM`, color: G.color, act: () => startGame(G) }, 0, i, 4));
+    makeCard({ name: 'MY SONGS', sub: mySongs.length ? `${mySongs.length} added` : 'Play your own', color: '#7dffb0', act: () => openPage('mine') }, 0, 3, 4);
+    GENRES.forEach((G, i) => makeCard({ name: G.name, sub: `${G.bpm} BPM · endless`, color: G.color, act: () => startGame(G) }, 1, i, 3));
+  } else {
+    const n = Math.ceil(mySongs.length / 6); if (myPage >= n) myPage = 0;
+    mySongs.slice(myPage * 6, myPage * 6 + 6).forEach((G, i) => makeCard({ name: G.name, sub: `${G.bpm} BPM · ${Math.floor(G.map.dur / 60)}:${String(Math.floor(G.map.dur % 60)).padStart(2, '0')}`, color: G.color, act: () => startGame(G) }, i / 3 | 0, i % 3, 4));
+    if (n > 1) makeCard({ name: 'MORE', sub: `Page ${myPage + 1} of ${n}`, color: '#b9c2e8', act: () => { myPage = (myPage + 1) % n; openPage('mine'); } }, 0, 3, 4);
+    makeCard({ name: 'BACK', sub: 'All music', color: '#b9c2e8', act: () => openPage('main') }, 1, 3, 4);
+  }
+  showCards(show);
+}
+function openPage(p) {
+  page = p; pickLock = performance.now() + 700; buildCards();
+  if (p === 'mine') mySongs.length ? drawHud('MY SONGS', 'Slash one to play it') : drawHud('NO SONGS YET', 'Press "Add my songs" on the web page, outside VR');
+  else drawHud('PICK A SONG', 'Slash a music card below');
+}
 function showCards(v) { for (const c of cards) c.visible = v; }
+buildCards();
 
-function startGame(G) {
-  initAudio();
-  for (const t of targets) scene.remove(t); targets.length = 0;
-  Object.assign(state, { mode: 'play', genre: G, score: 0, missLeft: 5, bombLeft: 3, combo: 1, step: 0 });
-  state.startTime = actx.currentTime + 0.3; state.nextStepTime = state.startTime;
-  showCards(false); drawHud(); applyWorld(G.id);
+const clearTargets = () => { for (const t of targets) scene.remove(t); targets.length = 0; beatQueue.length = dropQueue.length = 0; };
+async function startGame(G) {
+  initAudio(); const token = ++loadToken; stopSong(); clearTargets(); applyWorld(G.world || G.id); showCards(false);
+  let buf = null;
+  if (!G.kick) {
+    state.mode = 'loading'; state.genre = G; drawHud('GET READY', G.name);
+    try { const d = G.blob ? await G.blob.arrayBuffer() : (await fetchTrack(G)).slice(0); buf = await actx.decodeAudioData(d); }
+    catch (e) { console.error(e); if (token !== loadToken) return; state.mode = 'menu'; pickLock = performance.now() + 700; showCards(true); drawHud('COULD NOT LOAD', 'Pick another song, or try this one again'); return; }
+    if (token !== loadToken) return;
+  }
+  const now = actx.currentTime;
+  Object.assign(state, { mode: 'play', genre: G, score: 0, missLeft: 5, bombLeft: 3, combo: 1, step: 0, streak: 0, oi: 0, bi: 0, di: 0, lastHit: -9 });
+  if (buf) {
+    state.travel = Math.min(2.2, Math.max(1.7, 240 / G.bpm)); state.startTime = now + Math.max(0.5, state.travel + 0.2 - G.map.orbs[0][0]);
+    playGain = actx.createGain(); playGain.gain.value = 0.6 * (G.map.gain || 1); player = actx.createBufferSource(); player.buffer = buf; player.connect(playGain); playGain.connect(actx.destination); player.start(state.startTime);
+  } else { state.startTime = now + 0.3; state.nextStepTime = state.startTime; }
+  drawHud();
   rings.forEach((r, i) => r.material.color.set(i % 2 ? G.color : '#19c3ff'));
 }
-function gameOver() {
-  state.mode = 'over'; state.best = Math.max(state.best, state.score);
-  drawHud('GAME OVER', `Score ${state.score}  ·  Best ${state.best}  ·  Slash a card`);
-  showCards(true);
+function endRun(big) {
+  state.mode = 'over'; state.best = Math.max(state.best, state.score); pickLock = performance.now() + 1200;
+  drawHud(big, `Score ${state.score}  ·  Best ${state.best}  ·  Slash a card`); showCards(true);
 }
+function gameOver() { stopSong(0.6); endRun('GAME OVER'); }
+function toMenu() { loadToken++; stopSong(); clearTargets(); state.mode = 'menu'; showCards(true); openPage(page); }
 
 // ================= sabers + trails =================
 const SABER_LEN = 0.9, TRAIL_N = 14;
@@ -332,13 +437,16 @@ const bombGeo = new THREE.OctahedronGeometry(0.17, 0);
 const bombMat = new THREE.MeshStandardMaterial({ color: 0xff2244, emissive: 0x880011, flatShading: true });
 const halfGeo = new THREE.SphereGeometry(0.16, 20, 12, 0, Math.PI);
 const targets = [];
-function spawnAt(hitTime, sp) {
+let lastLane = 0;
+function spawnAt(hitTime, travel, gap = 1) {
   const isBomb = state.score > 6 && Math.random() < 0.15;
   const m = new THREE.Mesh(isBomb ? bombGeo : orbGeo, isBomb ? bombMat : orbMat);
   m.add(glowSprite(isBomb ? 0xff2244 : 0x19c3ff, 0.75));
-  const lane = [-0.55, -0.18, 0.18, 0.55][Math.floor(Math.random() * 4)];
+  let lane = [-0.55, -0.18, 0.18, 0.55][Math.floor(Math.random() * 4)];
+  if (gap < 0.45 && lane * lastLane > 0) lane = -lane;        // quick pairs go to opposite hands
+  lastLane = lane;
   m.position.set(lane, 1.0 + Math.random() * 0.75, SPAWN_Z);
-  m.userData = { bomb: isBomb, hitTime, travel: TRAVEL_BEATS * sp * 4, spin: (Math.random() - 0.5) * 5 };
+  m.userData = { bomb: isBomb, hitTime, travel, spin: (Math.random() - 0.5) * 5 };
   scene.add(m); targets.push(m);
 }
 
@@ -392,13 +500,14 @@ function hit(t, s, dir) {
   scene.remove(t); targets.splice(targets.indexOf(t), 1);
   if (t.userData.bomb) {
     burst(t.position, 0xff2244, 28); shock(t.position, 0xff2244);
-    state.bombLeft--; state.combo = 1; flash.material.opacity = 0.5; pulseHaptic(s, 1.0, 220);
+    state.bombLeft--; state.combo = 1; state.streak = 0; flash.material.opacity = 0.5; pulseHaptic(s, 1.0, 220);
     if (state.bombLeft <= 0) return gameOver();
   } else {
     const timing = Math.abs(actx.currentTime - t.userData.hitTime);
     const perfect = timing < 0.12;
     const pts = state.combo * (perfect ? 2 : 1);
     state.score += pts; state.combo = Math.min(state.combo + 1, 8);
+    if (state.genre.map && ++state.streak % 10 === 0 && state.missLeft < 5) { state.missLeft++; popup(t.position.clone().add(new THREE.Vector3(0, 0.55, 0)), '+1 ●', '#7dffb0'); } // full songs: ten in a row earns a miss back
     burst(t.position, 0x7df9ff); ripple(t.position, 0x7df9ff); shock(t.position, perfect ? 0xffd166 : 0x7df9ff); halves(t, dir || new THREE.Vector3(1, 0, 0));
     popup(t.position.clone().add(new THREE.Vector3(0, 0.25, 0)), perfect ? `PERFECT +${pts}` : `+${pts}`, perfect ? '#ffd166' : '#7df9ff');
     pulseHaptic(s, perfect ? 0.8 : 0.5, 60);
@@ -420,18 +529,61 @@ renderer.domElement.addEventListener('pointerdown', e => {
   if (renderer.xr.isPresenting) return;
   mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(mouse, camera);
+  if (state.mode === 'loading') return;
   if (state.mode !== 'play') {
     const c = ray.intersectObjects(cards, false)[0];
-    if (c) startGame(c.object.userData.genre);
+    if (c) c.object.userData.act();
     return;
   }
   const h = ray.intersectObjects(targets, false)[0];
   if (h) hit(h.object, null, new THREE.Vector3(1, 0.3, 0));
 });
-renderer.xr.addEventListener('sessionstart', () => { document.getElementById('intro').style.display = 'none'; initAudio(); });
-renderer.xr.addEventListener('sessionend', () => { document.getElementById('intro').style.display = 'block'; });
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+renderer.xr.addEventListener('sessionstart', () => { document.body.classList.add('play'); initAudio();
+  const ses = renderer.xr.getSession(); // Quest menu open or headset off: freeze the song and the orbs together
+  ses.addEventListener('visibilitychange', () => { if (!actx) return; ses.visibilityState === 'visible' ? actx.resume() : actx.suspend(); });
+  (async () => { for (const G of TRACKS) try { await fetchTrack(G); } catch (e) { } })();
+});
+renderer.xr.addEventListener('sessionend', () => { if (actx) actx.resume(); toMenu(); });
+document.addEventListener('visibilitychange', () => { if (actx && !renderer.xr.isPresenting) document.hidden ? actx.suspend() : actx.resume(); });
+// flat page: widen the lens on narrow screens so every card fits, and lift the scene to leave room for the song list
+let lifted = null;
+function frameView(lift) {
+  lifted = lift; const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = Math.max(70, 2 * Math.atan(Math.tan(0.66) / camera.aspect) * 180 / Math.PI);
+  if (lift) camera.setViewOffset(w, h, 0, h * (h > w ? 0.06 : 0.17), w, h); else camera.clearViewOffset(); camera.updateProjectionMatrix();
+}
+addEventListener('resize', () => { if (renderer.xr.isPresenting) return; renderer.setSize(innerWidth, innerHeight); frameView(lifted); });
 
+
+// ================= the player's own songs (kept in this browser only) =================
+const $ = id => document.getElementById(id), note = t => { $('note').textContent = t; };
+const db = new Promise((ok, no) => { const q = indexedDB.open('orb-slash', 1); q.onupgradeneeded = () => q.result.createObjectStore('songs', { keyPath: 'key', autoIncrement: true }); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+db.catch(() => { });
+const store = async (mode, fn) => { const d = await db; return new Promise((ok, no) => { const t = d.transaction('songs', mode), q = fn(t.objectStore('songs')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); };
+function dress() { mySongs.forEach((G, i) => { G.id = 'mine'; G.bpm = G.map.bpm; G.color = MY_COLORS[i % 4]; G.world = MY_WORLDS[i % 6]; }); }
+function listSongs() {
+  dress(); buildCards(); const ul = $('songs'); ul.textContent = '';
+  for (const G of mySongs) { const li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('button'); s.textContent = `${G.name} · ${G.bpm} BPM`; b.type = 'button'; b.textContent = 'Remove'; b.setAttribute('aria-label', `Remove ${G.name}`);
+    b.onclick = async () => { if (G.key !== undefined) try { await store('readwrite', o => o.delete(G.key)); } catch (e) { note('Could not remove that song. Try again.'); return; } mySongs = mySongs.filter(x => x !== G); note(`Removed ${G.name}.`); listSongs(); }; li.append(s, b); ul.append(li); }
+}
+const findBeat = (x, sr) => new Promise((ok, no) => { const w = new Worker('beats.js', { type: 'module' }); w.onmessage = e => { w.terminate(); e.data.error ? no(Error(e.data.error)) : ok(e.data.map); }; w.onerror = e => { w.terminate(); no(Error('worker')); }; w.postMessage({ x, sr }, [x.buffer]); });
+async function addSong(f) {
+  if (f.size > 80e6) throw Error('long');
+  let b; try { b = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(await f.arrayBuffer()); } catch (e) { throw Error('decode'); }
+  if (b.duration > 720) throw Error('long'); if (b.duration < 15) throw Error('short');
+  const x = new Float32Array(b.length); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] += d[i] / b.numberOfChannels; }
+  const map = await findBeat(x, b.sampleRate), G = { name: f.name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').replace(/^\d{1,3}[\s.-]+(?=\D)/, '').trim() || 'Song', blob: new Blob([await f.arrayBuffer()], { type: f.type }), map };
+  let kept = true; try { G.key = await store('readwrite', o => o.add(G)); } catch (e) { kept = false; delete G.key; }
+  mySongs.push(G); return kept;
+}
+const WHY = { decode: 'this browser cannot open that file (streaming-app downloads are locked)', long: 'songs over 12 minutes are too long', short: 'it is under 15 seconds', silent: 'it is silent', nobeat: 'no steady beat was found' };
+$('add').onclick = () => $('files').click();
+$('files').onchange = async () => {
+  const fs = [...$('files').files]; $('files').value = ''; if (!fs.length) return; $('add').disabled = true; const bad = []; let ok = 0, kept = true;
+  for (const [i, f] of fs.entries()) { note(`Finding the beat: ${f.name} (${i + 1} of ${fs.length})`); try { kept = await addSong(f) && kept; ok++; } catch (e) { console.error(e); bad.push(`${f.name}: ${WHY[e.message] || 'something went wrong, try again'}`); } listSongs(); }
+  $('add').disabled = false; if (ok) navigator.storage?.persist?.().catch(() => { });
+  note([ok ? `Added ${ok} ${ok > 1 ? 'songs' : 'song'}. Slash MY SONGS to play.` : '', ok && !kept ? 'No storage space here, so they last until you close the page.' : '', bad.length ? `Not added: ${bad.join('; ')}.` : ''].filter(Boolean).join(' '));
+};
+store('readonly', o => o.getAll()).then(a => { mySongs = a.concat(mySongs.filter(x => !a.some(y => y.key === x.key))); listSongs(); }).catch(() => { });
 
 // ================= loop =================
 const clock = new THREE.Clock();
@@ -447,14 +599,24 @@ renderer.setAnimationLoop(() => {
   }
 
   // music scheduler + beat-locked spawns
-  if (state.mode === 'play') {
+  if (state.mode === 'play' && state.genre.map) {
+    const M = state.genre.map, t0 = state.startTime;
+    while (state.oi < M.orbs.length && t0 + M.orbs[state.oi][0] < now + state.travel) {
+      const [q, extra] = M.orbs[state.oi++], gap = q - state.lastHit;
+      if (gap < 0.27 || extra && (state.score < 25 || Math.random() < 0.45) || !extra && Math.random() < 0.06) continue;
+      spawnAt(t0 + q, state.travel, gap); state.lastHit = q;
+    }
+    while (state.bi < M.beats.length && t0 + M.beats[state.bi] < now + 0.15) beatQueue.push(t0 + M.beats[state.bi++]);
+    while (state.di < M.drops.length && t0 + M.drops[state.di] < now + 0.15) dropQueue.push(t0 + M.drops[state.di++]);
+    if (now > t0 + M.dur + 0.2 && !targets.length) { player = null; endRun('SONG CLEARED!'); }
+  } else if (state.mode === 'play') {
     const G = state.genre, sp = 60 / G.bpm / 4;
     while (state.nextStepTime < now + 0.15) {
       const st = state.step, t = state.nextStepTime;
       if (st >= 16) playStep(G, st - 16, t, sp);                 // 1 bar count-in (silent) so first orbs arrive on beat 1
       const hitStep = st + TRAVEL_BEATS * 4, s16 = hitStep % 16;
       const dense = state.score > 25 && G.extra.includes(s16) && Math.random() < 0.5;
-      if (hitStep >= 32 && (G.orbs.includes(s16) && Math.random() < 0.85 || dense)) spawnAt(t + TRAVEL_BEATS * 4 * sp, sp);
+      if (hitStep >= 32 && (G.orbs.includes(s16) && Math.random() < 0.85 || dense)) spawnAt(t + TRAVEL_BEATS * 4 * sp, TRAVEL_BEATS * 4 * sp);
       state.step++; state.nextStepTime += sp;
     }
   }
@@ -483,6 +645,10 @@ renderer.setAnimationLoop(() => {
     if (pm.color && pm.map) pm.color.setScalar(0.45 + pulse * 0.5 + (fever ? 0.3 : 0));
     else pm.opacity = 0.35 + pulse * 0.5 + (fever ? 0.2 : 0);
   }
+  if (W.userData.pulseMats) for (const m of W.userData.pulseMats) m.opacity = 0.45 + pulse * 0.4 + (fever ? 0.15 : 0);
+  if (W.userData.spin) for (const m of W.userData.spin) { const k = dt * (0.25 + pulse * 1.6 + drop * 3); m.rotation.x += k; m.rotation.y += k * 0.7; }
+  if (W.userData.floaters) W.userData.floaters.forEach((m, i) => { m.position.y = m.userData.y + Math.sin(tsec * 0.6 + i) * 0.7; });
+  if (W.userData.poles) for (const p of W.userData.poles) { p.position.z += dt * (state.mode === 'play' ? 9 + drop * 12 : 2); if (p.position.z > 2) p.position.z -= 48; }
   if (W.userData.sun) { W.userData.sun.scale.setScalar(1 + pulse * 0.03 + drop * 0.08); W.userData.halo.material.opacity = 0.25 + pulse * 0.2 + drop * 0.3; }
   if (W.userData.planet) W.userData.planet.rotation.y += dt * 0.1;
   if (W.userData.lasers) for (const L of W.userData.lasers) {
@@ -492,7 +658,11 @@ renderer.setAnimationLoop(() => {
     L.mat.opacity = 0.25 + pulse * 0.45 + drop * 0.3;
   }
   for (const s of sabers) { const k = fever ? 1.8 : 1; s.glow.scale.set(k, 1, k); s.glow.material.opacity = fever ? 0.7 : 0.45; }
-  cards.forEach((c, i) => { if (c.visible) c.position.y = 1.35 + Math.sin(performance.now() / 600 + i) * 0.04; });
+  cards.forEach((c, i) => { if (c.visible) c.position.y = c.userData.y + 0.6 * Math.sin(performance.now() / 600 + i) * 0.04; });
+
+  const flat = !renderer.xr.isPresenting, busy = state.mode === 'play' || state.mode === 'loading'; hud.visible = !flat || state.mode !== 'menu' || page === 'mine';
+  if (flat && lifted !== !busy) frameView(!busy);
+  document.body.classList.toggle('play', !flat || busy); document.body.classList.toggle('over', flat && !busy && hud.visible);
 
   // targets
   for (let i = targets.length - 1; i >= 0; i--) {
@@ -513,17 +683,17 @@ renderer.setAnimationLoop(() => {
     if (t.position.z > 1.2 || (state.mode !== 'play' && state.mode !== 'menu')) {
       scene.remove(t); targets.splice(i, 1);
       if (state.mode === 'play' && !u.bomb) {
-        state.missLeft--; state.combo = 1; flash.material.opacity = 0.35;
+        state.missLeft--; state.combo = 1; state.streak = 0; flash.material.opacity = 0.35;
         if (state.missLeft <= 0) gameOver(); else drawHud();
       }
     }
   }
 
-  // cards: slash to pick
-  if (renderer.xr.isPresenting && state.mode !== 'play') {
-    for (const c of cards) for (const s of sabers) {
-      if (s.source && segDist(c.position, s.base, s.tip) < 0.35 && s.speed > 0.8) { pulseHaptic(s, 0.7, 80); burst(c.position, new THREE.Color(c.userData.genre.color)); startGame(c.userData.genre); break; }
-    }
+  // cards: slash to pick the nearest one
+  if (renderer.xr.isPresenting && state.mode !== 'play' && state.mode !== 'loading' && performance.now() > pickLock) {
+    let best = null, bd = 0.26, bs = null;
+    for (const s of sabers) if (s.source && s.speed > 1) for (const c of cards) { const d = segDist(c.position, s.base, s.tip); if (d < bd) { bd = d; best = c; bs = s; } }
+    if (best) { pulseHaptic(bs, 0.7, 80); burst(best.position, new THREE.Color(best.userData.color)); best.userData.act(); }
   }
 
   // fx
@@ -538,6 +708,7 @@ renderer.setAnimationLoop(() => {
 
   renderer.render(scene, camera);
 });
+window.orb = { state, cards, targets, sabers, worlds, toMenu, get actx() { return actx; }, get mySongs() { return mySongs; } };
 </script>
 </body>
 </html>
